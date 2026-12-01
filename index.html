@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NovaSubnet AI · NovaLogic S.L.</title>
+  <!-- Política de seguridad: solo se ejecuta código propio y las librerías de PDF verificadas.
+       Si modificas el script en línea de abajo, recalcula su hash sha256. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://cdnjs.cloudflare.com 'sha256-MLQ5AdsJE2mr4MarobjSEflYAyY4j41P3Dp7epRin4M='; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Herramienta de subnetting IPv4 con VLSM, planificación de VLAN y explicación paso a paso.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 22V10l14 12V10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- Aplica el tema guardado antes de pintar la página (evita parpadeos) -->
+  <script>try { var t = localStorage.getItem('novasubnet.theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <!-- Tipografías (opcional: sin conexión se usan las fuentes del sistema) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <!-- jsPDF + AutoTable (gratuitas, licencia MIT) para generar el PDF en el navegador.
+       Son opcionales: si no cargan, la app ofrece un informe imprimible. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<noscript>
+  <div style="padding:24px;font-family:system-ui,sans-serif;background:#fff5e6;color:#7c2d12;border-bottom:2px solid #d97706">
+    <strong>NovaSubnet AI necesita JavaScript.</strong> Actívalo en tu navegador para poder calcular la planificación de red.
+  </div>
+</noscript>
+<div class="app">
+
+  <!-- ============ MENÚ LATERAL ============ -->
+  <aside class="sidebar" id="sidebar" aria-label="Menú principal">
+    <div class="brand">
+      <div class="brand-logo"><svg viewBox="0 0 24 24"><path d="M6 19V5l12 14V5"/></svg></div>
+      <div>
+        <div class="brand-name">NovaSubnet <span>AI</span></div>
+        <div class="brand-sub">NovaLogic S.L. · Sistemas</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-group">Planificar</div>
+      <button class="nav-item active" data-section="dashboard">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="nav-item" data-section="calculator">
+        <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></svg>
+        <span>Calculadora VLSM</span><span class="nav-num">1</span>
+      </button>
+      <button class="nav-item" data-section="planning">
+        <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg>
+        <span>Mapa de red y VLAN</span><span class="nav-num">2</span>
+      </button>
+      <button class="nav-item" data-section="export">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        <span>Exportar resultados</span><span class="nav-num">3</span>
+      </button>
+
+      <div class="nav-group">Aprender y comprobar</div>
+      <button class="nav-item" data-section="explain">
+        <svg viewBox="0 0 24 24"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg>
+        <span>Explicación de subnetting</span>
+      </button>
+      <button class="nav-item" data-section="validation">
+        <svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+        <span>Validaciones</span>
+      </button>
+      <button class="nav-item" data-section="about">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <span>Acerca de</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="status-pill idle"><i></i><span>Sin calcular</span></div>
+      <span>NovaSubnet AI · versión 1.0</span>
+    </div>
+  </aside>
+  <div class="nav-backdrop" id="nav-backdrop"></div>
+
+  <!-- ============ CONTENIDO ============ -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Abrir menú">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="topbar-title">
+        <h1 id="page-title">Inicio</h1>
+        <p id="page-sub">Bienvenido a NovaSubnet AI</p>
+      </div>
+      <div class="top-actions">
+        <div class="status-pill idle top-status" id="top-status"><i></i><span>Sin calcular</span></div>
+        <button class="icon-btn" id="btn-theme" type="button" aria-label="Cambiar a modo oscuro" title="Cambiar entre modo claro y oscuro"></button>
+        <button class="btn btn-soft btn-sm" id="btn-tour" type="button" title="Ver el tour guiado">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg><span class="btn-label">Tour guiado</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="banner" id="dirty-banner" hidden>
+      <span>Has cambiado datos después de calcular. Los resultados que ves son del cálculo anterior.</span>
+      <button class="btn btn-sm btn-primary" data-goto="calculator" data-anchor="calc-form">Volver a calcular</button>
+    </div>
+
+    <main class="content">
+
+      <!-- ===================== INICIO (DASHBOARD) ===================== -->
+      <section class="section active" id="sec-dashboard">
+        <div class="hero" id="hero">
+          <span class="eyebrow">Planificación de redes IPv4 · VLSM</span>
+          <h2>NovaSubnet <span>AI</span></h2>
+          <p>Reparte automáticamente las direcciones IP de la red de <b>NovaLogic S.L.</b> entre sus departamentos, sin solapamientos ni errores, y entiende cada cálculo paso a paso. No necesitas experiencia en redes.</p>
+          <div class="hero-cta">
+            <button class="btn btn-white btn-lg" data-goto="calculator" type="button">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg> Empezar a calcular
+            </button>
+            <button class="btn btn-outline-white btn-lg" id="btn-tour-hero" type="button">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></svg> Ver tour guiado
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-actions" id="quick-actions">
+          <button class="qa" id="qa-new" type="button">
+            <span class="qa-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+            <b>Nueva planificación</b><small>Empieza con el formulario en blanco</small>
+          </button>
+          <button class="qa accent" id="qa-novalogic" type="button">
+            <span class="qa-ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg></span>
+            <b>Cargar escenario NovaLogic</b><small>Ejemplo completo listo para ver</small>
+          </button>
+          <button class="qa" id="qa-calc" type="button">
+            <span class="qa-ic"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></span>
+            <b>Calcular subredes</b><small>Con los datos que ya tienes</small>
+          </button>
+          <button class="qa" id="qa-results" type="button">
+            <span class="qa-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg></span>
+            <b>Ver resultados</b><small>Direcciones de cada departamento</small>
+          </button>
+        </div>
+
+        <div class="card" id="how-card">
+          <h3>¿Cómo funciona?</h3>
+          <ol class="how-steps">
+            <li><span>1</span><div><b>Indica tu red</b><small>El rango de IP de la empresa, o elige un ejemplo.</small></div></li>
+            <li><span>2</span><div><b>Añade los departamentos</b><small>Departamentos y cuántos equipos tiene cada uno.</small></div></li>
+            <li><span>3</span><div><b>Elige el margen</b><small>Espacio extra para que la empresa crezca.</small></div></li>
+            <li><span>✓</span><div><b>Pulsa calcular</b><small>Obtienes las IP de cada departamento, el mapa y la explicación.</small></div></li>
+          </ol>
+        </div>
+
+        <!-- Sin planificación: mensaje de bienvenida -->
+        <div class="card dash-empty" id="dash-empty">
+          <div class="de-ic"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+          <div>
+            <h3>Todavía no hay ninguna planificación</h3>
+            <p>Aquí verás el resumen de tu red en cuanto calcules la primera. La forma más rápida de verlo es cargar el ejemplo.</p>
+            <div class="head-actions">
+              <button class="btn btn-primary" data-goto="calculator" type="button">Crear mi planificación</button>
+              <button class="btn btn-ghost" data-action="load-example" type="button">Ver un ejemplo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Con planificación: indicadores y resumen -->
+        <div id="dash-content" hidden>
+          <div class="stats" id="dash-stats">
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="stat-label">Bloque de red actual</span></div>
+              <strong class="stat-value mono" id="stat-block">—</strong>
+              <small id="stat-block-sub"></small>
+            </div>
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span class="stat-label">Departamentos</span></div>
+              <strong class="stat-value" id="stat-depts">0</strong>
+              <small id="stat-depts-sub"></small>
+            </div>
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/></svg></span><span class="stat-label">Equipos (hosts) solicitados</span></div>
+              <strong class="stat-value" id="stat-hosts">0</strong>
+              <small id="stat-hosts-sub"></small>
+            </div>
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg></span><span class="stat-label">Subredes calculadas</span></div>
+              <strong class="stat-value" id="stat-subnets">0</strong>
+              <small id="stat-subnets-sub"></small>
+            </div>
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span><span class="stat-label">Espacio IP utilizado</span></div>
+              <strong class="stat-value" id="stat-usage">0 %</strong>
+              <div class="progress"><div id="stat-usage-bar"></div></div>
+              <small id="stat-usage-sub"></small>
+            </div>
+            <div class="stat card">
+              <div class="stat-top"><span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="stat-label">Estado de la planificación</span></div>
+              <strong class="stat-value status-text idle" id="stat-status">Sin calcular</strong>
+              <small>Se actualiza tras cada cálculo</small>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:20px">
+            <div class="card-head">
+              <h3>Resumen de la planificación</h3>
+              <button class="btn btn-ghost btn-sm" data-goto="planning" type="button">Ver mapa completo →</button>
+            </div>
+            <div id="dash-mini"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== CALCULADORA ===================== -->
+      <section class="section" id="sec-calculator">
+        <div class="page-intro">
+          <span class="pi-icon"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h8M8 15h5"/></svg></span>
+          <div class="pi-text">
+            <h2>Diseña tu red en 3 pasos</h2>
+            <p>Rellena los pasos en orden. Debajo de cada dato verás si es correcto. Tus datos se guardan automáticamente en este navegador.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" data-tour-chapter="calculator" type="button">Guía de esta sección</button>
+        </div>
+
+        <ol class="wizard" id="wizard" aria-label="Progreso">
+          <li data-wz="1"><span class="wz-n">1</span><div>Tu red<small>Pendiente</small></div></li>
+          <li data-wz="2"><span class="wz-n">2</span><div>Departamentos<small>Pendiente</small></div></li>
+          <li data-wz="3"><span class="wz-n">3</span><div>Margen<small>Pendiente</small></div></li>
+          <li data-wz="4"><span class="wz-n">✓</span><div>Calcular<small>Pendiente</small></div></li>
+        </ol>
+
+        <form class="card" id="calc-form" novalidate>
+          <div class="card-head">
+            <div><h3>Datos de la red</h3></div>
+            <div class="head-actions" id="calc-head-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-load-novalogic">
+                <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg> Cargar ejemplo NovaLogic
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-reset">
+                <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Empezar de cero
+              </button>
+            </div>
+          </div>
+
+          <!-- PASO 1 -->
+          <div class="step-block" id="step-network">
+            <div class="step-title">
+              <span class="step-num">1</span>
+              <div>
+                <h4>¿Qué rango de direcciones IP vas a repartir?</h4>
+                <p>Es el bloque de red de la empresa (te lo indica el responsable de sistemas o el proveedor). Si no lo sabes, elige un ejemplo:</p>
+              </div>
+            </div>
+            <div class="presets" id="presets">
+              <button type="button" class="preset" data-net="192.168.1.0" data-prefix="24">
+                <span class="pr-ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V10h12v11"/></svg></span>
+                <span><b>Oficina pequeña</b><small>192.168.1.0/24 · hasta 254 equipos</small></span>
+              </button>
+              <button type="button" class="preset" data-net="172.16.0.0" data-prefix="22">
+                <span class="pr-ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14"/></svg></span>
+                <span><b>Empresa mediana</b><small>172.16.0.0/22 · hasta 1022 equipos</small></span>
+              </button>
+              <button type="button" class="preset" data-net="10.0.0.0" data-prefix="16">
+                <span class="pr-ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M4 21V4h7v17M13 21V9h7v12"/></svg></span>
+                <span><b>Empresa grande</b><small>10.0.0.0/16 · hasta 65.534 equipos</small></span>
+              </button>
+            </div>
+            <div class="form-grid">
+              <div class="field" id="field-network">
+                <label for="in-network">Dirección de red
+                  <button type="button" class="help" data-help="Es la primera dirección del bloque, por ejemplo 192.168.1.0. Son cuatro números del 0 al 255 separados por puntos.">?</button>
+                </label>
+                <input id="in-network" type="text" inputmode="decimal" maxlength="18" placeholder="Ej. 192.168.1.0" autocomplete="off" spellcheck="false">
+                <small class="field-msg" id="msg-network">Ejemplo: 192.168.1.0</small>
+              </div>
+              <div class="field" id="field-prefix">
+                <label for="in-prefix">Tamaño del bloque (prefijo)
+                  <button type="button" class="help" data-help="El número tras la barra indica el tamaño del bloque: cuanto MÁS PEQUEÑO es el número, MÁS direcciones tiene. /24 = 256, /22 = 1024, /16 = 65.536.">?</button>
+                </label>
+                <div class="prefix-input"><b>/</b><input id="in-prefix" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="24"></div>
+                <small class="field-msg" id="msg-prefix">Un número del 0 al 30. Ejemplo: 24</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASO 2 -->
+          <div class="step-block" id="step-depts">
+            <div class="step-title">
+              <span class="step-num">2</span>
+              <div>
+                <h4>¿Qué departamentos necesitas? <span class="count" id="dept-count">0</span></h4>
+                <p>Añade cada departamento o zona y cuántos equipos tendrá (ordenadores, impresoras, teléfonos IP, móviles…). Cada departamento recibirá su propia subred.</p>
+              </div>
+            </div>
+            <div class="dept-cols" aria-hidden="true"><span></span><span>Nombre del departamento</span><span>Nº de equipos</span><span>Con margen</span><span></span></div>
+            <div id="dept-list" class="dept-list"></div>
+            <div class="dept-tools" id="dept-tools">
+              <button type="button" class="btn btn-soft btn-sm" id="btn-add-dept">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Añadir departamento
+              </button>
+              <div class="suggest" id="suggest">
+                <span class="muted small">Sugerencias:</span>
+                <button type="button" class="chip-btn" data-name="Administración">+ Administración</button>
+                <button type="button" class="chip-btn" data-name="Ventas">+ Ventas</button>
+                <button type="button" class="chip-btn" data-name="WiFi invitados">+ WiFi invitados</button>
+                <button type="button" class="chip-btn" data-name="Servidores">+ Servidores</button>
+                <button type="button" class="chip-btn" data-name="Dirección">+ Dirección</button>
+              </div>
+            </div>
+            <p class="hint small">Consejo: pulsa <kbd>Intro</kbd> en el número de equipos para pasar al siguiente departamento.</p>
+          </div>
+
+          <!-- PASO 3 -->
+          <div class="step-block" id="step-growth">
+            <div class="step-title">
+              <span class="step-num">3</span>
+              <div>
+                <h4>¿Cuánto espacio extra quieres reservar para el futuro?</h4>
+                <p>Si la empresa crece, necesitará más direcciones. Si no estás seguro, deja el <b>20 %</b> (recomendado).</p>
+              </div>
+            </div>
+            <div class="segmented" id="growth-seg" role="radiogroup" aria-label="Crecimiento previsto">
+              <button type="button" data-growth="0" role="radio">0 %<small>Sin margen</small></button>
+              <button type="button" data-growth="10" role="radio">10 %<small>Poco</small></button>
+              <button type="button" data-growth="20" role="radio" class="recommended">20 %<small>Recomendado</small></button>
+              <button type="button" data-growth="30" role="radio">30 %<small>Bastante</small></button>
+              <button type="button" data-growth="50" role="radio">50 %<small>Mucho</small></button>
+              <button type="button" data-growth="custom" role="radio">Otro<small>Personalizado</small></button>
+            </div>
+            <div class="field inline-field" id="growth-custom-wrap" hidden>
+              <label for="in-growth-custom">Porcentaje personalizado</label>
+              <div class="suffix-input"><input id="in-growth-custom" type="text" inputmode="decimal" maxlength="7" autocomplete="off" placeholder="15"><b>%</b></div>
+            </div>
+            <p class="hint small">Cómo se aplica: <code>equipos con margen = redondear hacia arriba(equipos × (1 + % / 100))</code></p>
+
+            <details class="advanced" id="advanced">
+              <summary>Opciones avanzadas · enlaces entre routers</summary>
+              <div class="adv-body">
+                <p>Solo si la empresa tiene varios routers conectados entre sí. Cada conexión usa una mini-red <b>/30</b> (4 direcciones, 2 utilizables: una por router). Si no lo sabes, déjalo en 0.</p>
+                <div class="field inline-field">
+                  <label for="in-links">Número de enlaces entre routers</label>
+                  <div class="stepper" id="links-stepper">
+                    <button type="button" class="icon-btn" data-step="-1" aria-label="Quitar un enlace">−</button>
+                    <input id="in-links" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="0">
+                    <button type="button" class="icon-btn" data-step="1" aria-label="Añadir un enlace">+</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="form-actions" id="form-actions">
+            <div class="readiness" id="readiness"></div>
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-calc">
+              <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg> Calcular mi red
+            </button>
+          </div>
+        </form>
+
+        <div id="error-box" hidden></div>
+
+        <div class="card is-empty" id="results-card">
+          <div class="card-head">
+            <div>
+              <h3>Resultados de cada subred</h3>
+              <p class="card-sub">Las direcciones IP asignadas a cada departamento.</p>
+            </div>
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab active" data-view="simple" role="tab" aria-selected="true">Vista sencilla</button>
+              <button type="button" class="tab" data-view="tech" role="tab" aria-selected="false">Vista técnica</button>
+            </div>
+          </div>
+          <div class="chips" id="results-summary"></div>
+
+          <div id="view-simple">
+            <p class="hint">Configura cada equipo con una IP de su rango, la máscara y la puerta de enlace indicadas.</p>
+            <div class="simple-grid" id="results-simple"></div>
+          </div>
+
+          <div id="view-tech" hidden>
+            <div class="tech-bar">
+              <p class="hint no-margin">Pulsa sobre una fila para ver todos sus detalles (binario, wildcard, VLAN…).</p>
+              <div class="head-actions" id="tech-actions">
+                <button class="btn btn-ghost btn-sm" id="btn-expand-all" type="button">Desplegar todo</button>
+                <button class="btn btn-ghost btn-sm" id="btn-copy-inline" type="button">Copiar tabla</button>
+              </div>
+            </div>
+            <div class="table-wrap" id="tech-table">
+              <table class="table results">
+                <thead>
+                  <tr>
+                    <th>Departamento</th>
+                    <th class="num">Hosts originales</th>
+                    <th class="num">Hosts con crecimiento</th>
+                    <th>Dirección de red</th>
+                    <th>Máscara decimal</th>
+                    <th>Prefijo</th>
+                    <th>Primera IP utilizable</th>
+                    <th>Última IP utilizable</th>
+                    <th>Broadcast</th>
+                    <th class="num">Hosts disponibles</th>
+                    <th class="num">Hosts sobrantes</th>
+                  </tr>
+                </thead>
+                <tbody id="results-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="next-steps" id="next-steps" hidden>
+            <span>¿Y ahora qué?</span>
+            <button class="btn btn-ghost btn-sm" data-goto="planning" type="button">Ver el mapa de la red →</button>
+            <button class="btn btn-ghost btn-sm" data-goto="export" type="button">Descargar resultados →</button>
+            <button class="btn btn-ghost btn-sm" data-goto="explain" type="button">Entender el cálculo →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== MAPA Y VLAN ===================== -->
+      <section class="section" id="sec-planning">
+        <div class="page-intro">
+          <span class="pi-icon"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></svg></span>
+          <div class="pi-text">
+            <h2>Mapa de red y VLAN</h2>
+            <p>Mira de un vistazo cómo se reparte el espacio y qué queda libre. Debajo, cada departamento recibe una VLAN que puedes cambiar.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" data-tour-chapter="planning" type="button">Guía de esta sección</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>Representación visual del espacio IP</h3></div>
+          <div id="space-map"></div>
+        </div>
+
+        <div class="card" id="vlan-card">
+          <div class="card-head">
+            <div>
+              <h3>Planificación de VLAN</h3>
+              <p class="card-sub">Propuesta: 10, 20, 30… Puedes editar el número (1-4094) y el nombre.</p>
+            </div>
+            <div id="vlan-summary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="table vlan-table">
+              <thead><tr><th>ID VLAN</th><th>Nombre</th><th>Departamento</th><th>Subred asignada</th><th>Puerta de enlace sugerida</th><th>Estado</th></tr></thead>
+              <tbody id="vlan-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== EXPORTAR ===================== -->
+      <section class="section" id="sec-export">
+        <div class="page-intro">
+          <span class="pi-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span>
+          <div class="pi-text">
+            <h2>Guarda o comparte tu planificación</h2>
+            <p id="export-info">Calcula una planificación válida para habilitar la exportación.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" data-tour-chapter="export" type="button">Guía de esta sección</button>
+        </div>
+        <div class="export-grid" id="export-grid">
+          <div class="card export-card" id="export-csv">
+            <span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span>
+            <h3>Hoja de cálculo (CSV)</h3>
+            <p>Todos los datos de direccionamiento y VLAN. Se abre directamente en Excel o LibreOffice Calc.</p>
+            <button class="btn btn-primary" id="btn-csv" type="button">Descargar CSV</button>
+          </div>
+          <div class="card export-card" id="export-pdf">
+            <span class="stat-ic"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg></span>
+            <h3>Informe PDF</h3>
+            <p>Informe con empresa, bloque, crecimiento, resumen, tabla completa y fecha. Listo para entregar.</p>
+            <p class="small" id="pdf-lib-state"></p>
+            <button class="btn btn-primary" id="btn-pdf" type="button">Descargar PDF</button>
+          </div>
+          <div class="card export-card" id="export-copy">
+            <span class="stat-ic"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>
+            <h3>Copiar tabla</h3>
+            <p>Copia la tabla para pegarla en Excel, Word o en un informe.</p>
+            <button class="btn btn-primary" id="btn-copy" type="button">Copiar tabla</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== EXPLICACIÓN ===================== -->
+      <section class="section" id="sec-explain">
+        <div class="page-intro">
+          <span class="pi-icon"><svg viewBox="0 0 24 24"><path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/></svg></span>
+          <div class="pi-text">
+            <h2>¿Cómo se ha calculado?</h2>
+            <p>Primero los conceptos básicos y después, para cada departamento, todos los pasos con los números reales de tu red.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" data-tour-chapter="explain" type="button">Guía de esta sección</button>
+        </div>
+        <div class="card theory" id="theory-card">
+          <h3>Conceptos básicos en 1 minuto</h3>
+          <div class="theory-grid">
+            <div>
+              <h4>1 · Dirección y máscara</h4>
+              <p>Una IPv4 tiene 32 bits. La máscara indica cuántos son de <b>red</b> (los «1») y cuántos de <b>equipos</b> (los «0»). El prefijo (/24, /26…) es el número de unos.</p>
+            </div>
+            <div>
+              <h4>2 · Direcciones reservadas</h4>
+              <p>En cada subred la primera dirección es la de <b>red</b> y la última la de <b>broadcast</b>. Por eso los equipos útiles son <code>2<sup>bits</sup> − 2</code>.</p>
+            </div>
+            <div>
+              <h4>3 · Tamaño de la subred</h4>
+              <p>Se suman 2 a los equipos y se toma la <b>potencia de 2</b> igual o superior. Ej.: 72 → 74 → 128 direcciones → <b>/25</b>.</p>
+            </div>
+            <div>
+              <h4>4 · VLSM</h4>
+              <p>Cada subred usa la máscara que necesita. Se asignan <b>de mayor a menor</b> para que cada bloque empiece alineado y no queden huecos.</p>
+            </div>
+          </div>
+        </div>
+        <div id="explain-steps"></div>
+      </section>
+
+      <!-- ===================== VALIDACIONES ===================== -->
+      <section class="section" id="sec-validation">
+        <div class="page-intro">
+          <span class="pi-icon"><svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+          <div class="pi-text">
+            <h2>Comprobaciones automáticas</h2>
+            <p>La herramienta revisa cada cálculo por su cuenta. Si algo no cuadra, no te mostrará una planificación incorrecta.</p>
+          </div>
+          <button class="btn btn-soft btn-sm" data-tour-chapter="validation" type="button">Guía de esta sección</button>
+        </div>
+
+        <div class="card" id="checks-card">
+          <div class="card-head"><h3>Verificación de la planificación actual</h3></div>
+          <div id="checks-list"></div>
+        </div>
+
+        <div class="card" id="tests-card">
+          <div class="card-head">
+            <div>
+              <h3>Pruebas automáticas</h3>
+              <p class="card-sub">Escenarios de prueba que demuestran que el algoritmo funciona.</p>
+            </div>
+            <div class="head-actions">
+              <div id="tests-summary" class="tests-summary"></div>
+              <button class="btn btn-primary btn-sm" id="btn-run-tests" type="button">Ejecutar pruebas</button>
+            </div>
+          </div>
+          <ul class="check-list tests" id="tests-list"></ul>
+        </div>
+
+        <details class="card advanced" id="controls-card">
+          <summary>Ver todos los controles de error implementados</summary>
+          <ul class="bullet-grid">
+            <li>Direcciones IPv4 con formato incorrecto, octetos &gt; 255 o ceros a la izquierda</li>
+            <li>Prefijo CIDR fuera del rango 0-32 o mayor que /30</li>
+            <li>Dirección con bits de host activos (no es dirección de red)</li>
+            <li>Campos vacíos o con texto en lugar de números</li>
+            <li>Número de equipos negativo, cero o no entero</li>
+            <li>Departamentos duplicados (sin distinguir mayúsculas ni espacios)</li>
+            <li>Bloque de red insuficiente (indica el prefijo mínimo necesario)</li>
+            <li>Subredes solapadas o fuera del bloque original</li>
+            <li>Errores de cálculo: alineación, capacidad y coherencia entre red y broadcast</li>
+            <li>VLAN con ID fuera del rango 1-4094, repetido o reservado</li>
+            <li>Nombres con código HTML, caracteres de control o demasiado largos</li>
+            <li>Fórmulas peligrosas en las exportaciones a hoja de cálculo</li>
+            <li>Datos guardados en el navegador dañados o manipulados</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- ===================== ACERCA DE ===================== -->
+      <section class="section" id="sec-about">
+        <div class="card about" id="about-card">
+          <h3>NovaSubnet AI</h3>
+          <p>Herramienta de planificación de direccionamiento IPv4 del departamento de Sistemas de <b>NovaLogic S.L.</b></p>
+          <div class="about-grid">
+            <div>
+              <h4>Finalidad</h4>
+              <p>Planificar el direccionamiento IPv4 mediante VLSM, validar el resultado y documentarlo de forma clara para su implantación.</p>
+            </div>
+            <div>
+              <h4>Privacidad</h4>
+              <p>Los datos que introduces no se envían a ningún servidor: los cálculos se realizan en tu navegador y el formulario se guarda únicamente en este equipo.</p>
+            </div>
+            <div>
+              <h4>Fiabilidad</h4>
+              <p>Cada planificación se verifica automáticamente: sin subredes solapadas, dentro del bloque asignado y con la máscara mínima necesaria.</p>
+            </div>
+            <div>
+              <h4>Componentes de terceros</h4>
+              <p>jsPDF y jsPDF-AutoTable (licencia MIT), utilizados para generar el informe PDF.</p>
+            </div>
+          </div>
+          <p class="muted small">Versión 1.0 · Soporte: departamento de Sistemas de NovaLogic S.L.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ TOUR GUIADO ============ -->
+<div class="tour" id="tour" hidden>
+  <div class="tour-shade" id="tour-shade"></div>
+  <div class="tour-spot" id="tour-spot"></div>
+  <div class="tour-pop" id="tour-pop" role="dialog" aria-modal="true" aria-labelledby="tour-title" tabindex="-1">
+    <div class="tour-head">
+      <select class="tour-chapter" id="tour-chapter" aria-label="Ir a un capítulo del tour"></select>
+      <span class="tour-count" id="tour-count"></span>
+    </div>
+    <div class="tour-progress"><div id="tour-bar"></div></div>
+    <h3 id="tour-title"></h3>
+    <div class="tour-body" id="tour-text"></div>
+    <div class="tour-extra" id="tour-extra"></div>
+    <div class="tour-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="tour-skip">Salir del tour</button>
+      <div>
+        <button type="button" class="btn btn-ghost btn-sm" id="tour-prev">← Anterior</button>
+        <button type="button" class="btn btn-primary btn-sm" id="tour-next">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
